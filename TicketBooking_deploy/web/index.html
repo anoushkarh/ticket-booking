@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ticket Booking</title><style>
+:root{--ink:#17323a;--bg:#e9f0ef;--paper:#fff;--pop:#f2b134;--teal:#0f6b6e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+header{background:var(--teal);color:#fff;padding:24px}main,header div{max-width:960px;margin:auto}
+h1{margin:0;font:800 34px Georgia,serif}h2{font-size:19px;margin:24px 0 10px}main{padding:0 16px 32px}
+.stub{display:flex;background:var(--paper);margin-bottom:10px;border-radius:10px;overflow:hidden}
+.stub div{padding:12px 16px;flex:1}.stub b{font-size:19px;display:block}
+.stub .price{flex:0 0 150px;background:var(--pop);border-left:3px dashed var(--bg);font-weight:700;display:grid;place-content:center}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+form{background:var(--paper);padding:0 16px 16px;border-radius:10px}
+input,select,button{width:100%;padding:9px;margin-top:8px;font:inherit;border:1px solid #9bb;border-radius:6px}
+button{background:var(--teal);color:#fff;border:0;cursor:pointer}button.alt{background:#a3362b}
+#out{margin-top:20px;padding:14px 16px;border-radius:8px;background:var(--paper);border-left:8px solid var(--teal);white-space:pre-wrap}
+#out.bad{border-color:#a3362b}
+</style></head><body>
+<header><div><h1>Ticket Booking</h1>Concerts, workshops and sports</div></header><main>
+<div id="out" role="status">Choose an event, then book your seats.</div>
+<h2>Events</h2><div id="events"></div>
+<div class="cols">
+<form id="book"><h2>Book tickets</h2><input name="user" placeholder="Your name"><input name="eventId" placeholder="Event ID"><input name="seats" placeholder="Seats (1 to 6)"><button>Book tickets</button></form>
+<form id="manage"><h2>Your booking</h2><input name="id" placeholder="Booking ID"><button value="GET">View booking</button><button class="alt" value="DELETE">Cancel booking</button></form>
+<form id="add"><h2>Add event (admin)</h2><select name="type"><option>CONCERT</option><option>WORKSHOP</option><option>SPORTS</option></select><input name="name" placeholder="Event name"><input name="price" placeholder="Base price"><input name="seats" placeholder="Total seats"><button>Add event</button></form>
+</div></main><script>
+const $=id=>document.getElementById(id);
+async function call(method,path,form){
+  const r=await fetch('/api'+path,{method,body:form?new URLSearchParams(new FormData(form)):undefined});
+  return {code:r.status,text:await r.text()};
+}
+async function load(){
+  const {text}=await call('GET','/events');
+  $('events').replaceChildren(...[...text.matchAll(/#(\d+) (.+?)\s+(CONCERT|WORKSHOP|SPORTS)\s+Rs\.\s*([\d.]+)\s+seats (\d+)\/(\d+)/g)].map(m=>{
+    const row=document.createElement('div');row.className='stub';
+    const info=document.createElement('div'),name=document.createElement('b'),price=document.createElement('div');
+    name.textContent=m[2];price.className='price';price.textContent='Rs. '+m[4];
+    info.append(name,`Event ID ${m[1]}, ${m[3].toLowerCase()}, ${m[5]} of ${m[6]} seats left`);
+    row.append(info,price);return row;}));
+}
+function show(r){$('out').textContent=r.code+': '+r.text;$('out').className=r.code<400?'':'bad';load();scrollTo(0,0)}
+$('book').onsubmit=async e=>{e.preventDefault();show(await call('POST','/bookings',e.target))};
+$('add').onsubmit=async e=>{e.preventDefault();show(await call('POST','/events',e.target))};
+$('manage').onsubmit=async e=>{e.preventDefault();show(await call(e.submitter.value,'/bookings/'+encodeURIComponent(e.target.elements.id.value)))};
+load();
+</script></body></html>
